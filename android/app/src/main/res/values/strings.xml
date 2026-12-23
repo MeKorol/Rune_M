@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Rune V.1.0.1</string>
+    <string name="title_activity_main">Rune V.1.0.1</string>
+    <string name="package_name">com.rune.app</string>
+    <string name="custom_url_scheme">com.rune.app</string>
+</resources>

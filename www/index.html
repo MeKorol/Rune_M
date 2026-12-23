@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Руны — UI макет v11</title>
+
+<link rel="stylesheet" href="CSS.css">
+<script src="JS.js" defer></script>
+
+</head>
+<body>
+<div class="app">
+
+  <!-- Рабочая область -->
+  <div class="workspace" id="workspace">
+  <div class="lasso" id="lasso"></div>
+	<div class="canvas-layer" id="canvasLayer">
+	<div class="grid" id="grid"></div>
+	</div>
+    <!-- Боковая панель -->
+    <div class="toolbar">
+      <button class="tool-btn" id="undoBtn" title="Отменить" disabled>↺</button>
+      <button class="tool-btn" id="redoBtn" title="Вернуть" disabled>↻</button>
+      <button class="tool-btn active" id="gridBtn" title="Сетка">▦</button>
+      <button class="tool-btn" id="magnetBtn" title="Привязка">🧲</button>
+      <button class="tool-btn" id="deleteBtn" title="Удалить руну">🗑</button>
+	  <button class="tool-btn" id="selectAllBtn" title="Выделить всё">⊞</button>
+	  <div class="divider"></div>
+      <button class="tool-btn" id="saveBtn" title="Сохранить">💾</button>
+      <button class="tool-btn" id="loadBtn" title="Загрузить">📂</button>
+    </div>  
+    <div class="zoom-controls" id="zoomControls">
+		<button class="zoom-btn" id="zoomOut">−</button>
+		<span class="zoom-indicator" id="zoomIndicator">100%</span>
+		<button class="zoom-btn" id="zoomIn">+</button>
+		<button class="zoom-btn" id="zoomReset" title="Сбросить">⤢</button>
+	</div>
+    
+</div>
+  <!-- ===== Диалог: настройки сетки ===== -->
+  <dialog id="gridDialog">
+    <h2>Настройки сетки</h2>
+    <div class="field">
+      <label>Столбцы</label>
+      <div class="row">
+        <input type="range" id="colsRange" min="2" max="20" step="1" value="3">
+        <output id="colsOut">3</output>
+      </div>
+    </div>
+    <div class="field">
+      <label>Строки</label>
+      <div class="row">
+        <input type="range" id="rowsRange" min="2" max="20" step="1" value="3">
+        <output id="rowsOut">3</output>
+      </div>
+    </div>
+    <div class="field">
+      <label>Прозрачность линий</label>
+      <div class="row">
+        <input type="range" id="opacityRange" min="0" max="100" step="1" value="25">
+        <output id="opacityOut">25%</output>
+      </div>
+    </div>
+    <div class="actions">
+      <button onclick="gridDialog.close()">Отмена</button>
+      <button class="primary" id="gridApply">Применить</button>
+    </div>
+  </dialog>
+
+  <!-- ===== Диалог: настройки магнита ===== -->
+  <dialog id="magnetDialog">
+    <h2>Настройки привязки</h2>
+    <div class="magnet-opts">
+      <label>
+        <input type="radio" name="magnetMode" value="no_grid_vert" checked>
+        <span class="icon">Х</span>
+        <span>Без привязки</span>
+      </label>
+      <label>
+        <input type="radio" name="magnetMode" value="grid">
+        <span class="icon">▦</span>
+        <span>К сетке</span>
+      </label>
+    </div>
+    <div class="actions">
+      <button onclick="magnetDialog.close()">Отмена</button>
+      <button class="primary" id="magnetApply">Применить</button>
+    </div>
+  </dialog>
+  <!-- Слайдер рун -->
+  <div class="rune-dock">
+    <div class="track-wrap">
+      <div class="rune-track" id="runeTrack"></div>
+    </div>
+  </div>
+
+  <!-- Панель трансформаций руны -->
+<div class="transform-panel" id="transformPanel">
+  <span class="tp-count" id="tpCount">1</span>
+  <button class="tp-btn" id="rotModeBtn" title="Режим поворота: индивидуально">↻</button>
+  <button class="tp-btn" id="flipXBtn" title="Отразить по X">⇋</button>
+  <button class="tp-btn" id="flipYBtn" title="Отразить по Y">⇵</button>
+  <div class="tp-slider">
+    <input type="range" id="rotRange" min="-180" max="180" step="1" value="0">
+    <output id="rotOut">0°</output>
+  </div>
+  <div class="tp-slider">
+    <input type="range" id="scaleRange" min="25" max="300" step="5" value="100">
+    <output id="scaleOut">100%</output>
+  </div>
+  <!-- ↓↓↓ НОВОЕ ↓↓↓ -->
+  <div class="tp-slider">
+    <input type="range" id="strokeRange" min="1" max="15" step="1" value="5">
+    <output id="strokeOut">5</output>
+  </div>
+  <button class="tp-btn" id="resetBtn" title="Сбросить">↺</button>
+</div>
+<!-- Кнопка помощи -->
+<button class="help-btn" id="helpBtn" title="Справка">?</button>
+
+<!-- Модальное окно справки -->
+<dialog id="helpDialog" class="help-dialog">
+  <h2>Руны — руководство</h2>
+  <div class="help-content">
+    <h3>🖐 Основные жесты</h3>
+    <ul>
+      <li><b>Долгое нажатие на руне в слайдере</b> (0.5 с) — подсветка + вибрация, затем <b>потяните вверх</b>, чтобы перенести руну на поле.</li>
+      <li><b>Долгое нажатие на руне на поле</b> — выделение + панель трансформаций + контекстное меню (удалить, дублировать, в центр, закрепить).</li>
+      <li><b>Тап по второй руне</b> (при активном выделении) — добавить её в группу.</li>
+      <li><b>Тап по выделенной руне</b> — убрать из группы.</li>
+      <li><b>Клик по пустому месту</b> — снять выделение.</li>
+	  <li><b>Долгое нажатие на холсте</b> (0.5 с) — начальная точка выделения + вибрация, затем <b>потяните в любую сторону</b>, чтобы выделить руны на поле.</li>
+    </ul>
+
+    <h3>🎛 Панель инструментов (слева)</h3>
+    <ul>
+      <li>↺ / ↻ — отменить / вернуть действие.</li>
+      <li>▦ — настройки сетки (столбцы, строки, прозрачность).</li>
+      <li>🧲 — режим привязки (без привязки / к сетке).</li>
+      <li>🗑 — удалить: клик — удалить выделенные, долгое — удалить все. Если ничего не выделено — включить режим удаления (тап по руне для подсветки, второй тап — удалить).</li>
+      <li>⊞ — выделить все руны.</li>
+      <li>💾 — сохранить: клик — в браузер, долгое — экспорт в файл.</li>
+      <li>📂 — загрузить: клик — из браузера, долгое — импорт из файла.</li>
+    </ul>
+
+    <h3>🔧 Панель трансформаций (над слайдером)</h3>
+    <ul>
+      <li>↻ — режим поворота: <b>индивидуально</b> (каждая руна вокруг своего центра) или <b>от общего центра</b> (вся группа вращается вокруг центра масс).</li>
+      <li>⇋ / ⇵ — отразить по X / Y.</li>
+      <li>Бегунок — поворот от −180° до +180°.</li>
+      <li>↺ — сбросить поворот и отражения.</li>
+      <li>Счётчик в кружке — количество выделенных рун (если ≥ 2).</li>
+    </ul>
+
+    <h3>📋 Контекстное меню (на руне)</h3>
+    <ul>
+      <li>🗑 Удалить — удалить руну.</li>
+      <li>⧉ Дублировать — создать копию со смещением.</li>
+      <li>🎯 В центр — переместить руну в центр холста.</li>
+      <li>📌 Закрепить — запретить перетаскивание (жёлтая обводка).</li>
+    </ul>
+
+    <h3>💡 Советы</h3>
+    <ul>
+      <li>Групповое перетаскивание: выделите несколько рун и тащите любую из них — двигаются все.</li>
+      <li>Групповой поворот «от общего центра»: выделите группу, включите ↻, крутите бегунок.</li>
+      <li>Сохранение в браузере переживает перезагрузку страницы. Экспорт в файл — для переноса на другое устройство.</li>
+    </ul>
+  </div>
+  <div class="actions">
+    <button class="primary" onclick="helpDialog.close()">Понятно</button>
+  </div>
+</dialog>
+
+  <!-- Контекстное меню руны -->
+<div class="context-menu" id="contextMenu">
+  <button class="cm-item danger" id="cmDelete">🗑 Удалить</button>
+  <button class="cm-item" id="cmDuplicate">⧉ Дублировать</button>
+  <button class="cm-item" id="cmCenter">🎯 В центр</button>      <!-- ← добавить -->
+  <button class="cm-item" id="cmPin">📌 Закрепить</button>
+</div>
+
+  <div class="hint" id="hint">Потяните руну вверх, чтобы выбрать</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,647 @@
+  :root{
+    --bg:#0f1115;
+    --panel:#181b22;
+    --card:#232833;
+    --card-active:#3a4255;
+    --accent:#7c9cff;
+    --text:#e8ecf4;
+    --muted:#8a93a6;
+    --radius:7px;
+	--RUNE_W: 60px;
+    --RUNE_H: 100px;
+  }
+  
+  .canvas-layer{
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;   /* ← важно: масштаб от левого верхнего угла */
+  will-change: transform;
+}
+  
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg);color:var(--text);overflow:hidden;user-select:none;}
+
+  .app{position:fixed;inset:0;display:flex;flex-direction:column;}
+
+  /* ---------- Рабочая область ---------- */
+  .workspace{
+    flex:1;position:relative;
+    background:radial-gradient(circle at 50% 30%, #1a2030 0%, #0f1115 70%);
+    overflow:hidden;
+	touch-action: none; 
+  }
+  /* сетка — динамическая, задаётся JS-переменными */
+  .grid{
+    position:absolute;inset:24px 24px 24px 96px;
+    display:grid;
+    grid-template-columns:repeat(var(--cols,3),1fr);
+    grid-template-rows:repeat(var(--rows,3),1fr);
+    gap:2px;
+    transition:opacity .2s;
+    --grid-opacity:0.25;
+	touch-action: none; 
+  }
+  .grid .cell{
+    border:1px dashed rgba(124,156,255,var(--grid-opacity));
+    border-radius:4px;
+    background:rgba(124,156,255,calc(var(--grid-opacity) * 0.12));
+	touch-action: none; 
+  }
+  .grid.hidden{opacity:0;}
+  
+ /* ============================================================
+   Zoom-контролы — вертикальный режим (справа)
+   ============================================================ */
+
+@media (max-width: 480px){
+  .zoom-controls{
+    right: 8px;
+    bottom: 56%;                  /* чуть выше, чтобы не мешать доку */
+    padding: 5px 3px;
+    gap: 3px;
+  }
+  .zoom-btn{
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+  }
+  .zoom-indicator{
+    font-size: 10px;
+    min-width: 34px;
+  }
+}
+.zoom-controls{
+  position: absolute;
+  right: 12px;
+  bottom: 50%;                       /* по центру правого края */
+  transform: translateY(50%);
+  display: flex;
+  flex-direction: column;            /* вертикально */
+  align-items: center;
+  gap: 4px;
+  background: var(--card);
+  border: 1px solid #333b4d;
+  border-radius: 24px;
+  padding: 6px 4px;
+  z-index: 100;
+  box-shadow: 0 8px 24px rgba(0,0,0,.45);
+}
+
+.zoom-btn{
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text);
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+.zoom-btn:active{ transform: scale(.92); }
+
+.zoom-indicator{
+  font-size: 11px;
+  min-width: 40px;
+  text-align: center;
+  color: var(--muted);
+  line-height: 1;
+  padding: 2px 0;
+}
+  
+  /* ============================================================
+   Лассо-рамка
+   ============================================================ */
+.lasso{
+  position: absolute;
+  display: none;
+  border: 2px dashed var(--accent);
+  background: rgba(124,156,255,.08);
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 50;
+}
+.lasso.active{ display: block; }
+
+/* Предпросмотр: руны внутри рамки */
+.workspace.lasso-active .placed-rune.in-lasso{
+  filter: drop-shadow(0 0 2px var(--accent))
+          drop-shadow(0 0 8px var(--accent));
+}
+
+  /* ---------- Руны, перетащенные на поле ---------- */
+  .placed-rune{
+    position:absolute;
+    width:var(--RUNE_W);height:var(--RUNE_H);
+    display:flex;align-items:center;justify-content:center;
+    cursor:grab;
+    touch-action:none;
+  }
+  .placed-rune svg{
+  pointer-events: none; 
+  width:var(--RUNE_W);
+  height:var(--RUNE_H);
+  stroke:var(--text);
+  stroke-width:5;
+  fill:none;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  }
+  .placed-rune.dragging{opacity:.7;cursor:grabbing;}
+  
+  #appToast{
+  position: fixed;
+  left: 50%;
+  bottom: 170px;
+  transform: translateX(-50%) translateY(10px);
+  background: rgba(124,156,255,.18);
+  color: var(--accent);
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .2s, transform .2s;
+  z-index: 1000;
+}
+#appToast.show{
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ============================================================
+   Контекстное меню руны
+   ============================================================ */
+.context-menu{
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--card);
+  border: 1px solid #333b4d;
+  border-radius: 12px;
+  padding: 4px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.6);
+  z-index: 200;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(.95);
+  transform-origin: top left;
+  transition: opacity .15s ease, transform .15s ease;
+}
+.context-menu.show{
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+.context-menu .cm-item{
+  background: transparent;
+  color: var(--text);
+  border: none;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .12s;
+}
+.context-menu .cm-item:hover,
+.context-menu .cm-item:active{
+  background: #2a3550;
+}
+.context-menu .cm-item.danger{
+  color: #ff7a7a;
+}
+.context-menu .cm-item.danger:hover{
+  background: rgba(255,122,122,.15);
+}
+
+/* Закреплённая руна — другой цвет обводки */
+.placed-rune.pinned{
+  filter: drop-shadow(0 0 2px #ffcc66)
+          drop-shadow(0 0 8px #ffcc66);
+}
+.placed-rune.pinned.selected{
+  filter: drop-shadow(0 0 2px var(--accent))
+          drop-shadow(0 0 10px var(--accent));
+
+}
+
+/* Кнопка помощи */
+.help-btn{
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--muted);
+  border: 1px solid #333b4d;
+  font-size: 20px;
+  font-weight: 600;
+  cursor: pointer;
+  z-index: 100;
+  transition: all .15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.help-btn:hover,
+.help-btn:active{
+  background: #2a3550;
+  color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Диалог справки */
+dialog.help-dialog{
+  width: min(560px, 92vw);
+  max-height: 85vh;
+  overflow-y: auto;
+}
+dialog.help-dialog h3{
+  margin: 16px 0 8px;
+  font-size: 15px;
+  color: var(--accent);
+}
+dialog.help-dialog ul{
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+dialog.help-dialog li{
+  margin-bottom: 6px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+dialog.help-dialog b{ color: var(--text); }
+
+/* ============================================================
+   Режим удаления
+   ============================================================ */
+
+/* Кнопка 🗑 активна — режим включён */
+.tool-btn.danger.active{
+  background: rgba(255,122,122,.2);
+  color: #ff7a7a;
+  box-shadow: 0 0 0 2px #ff7a7a, 0 0 18px rgba(255,122,122,.45);
+}
+
+/* Все руны в режиме удаления — лёгкая красная обводка */
+.workspace.deleting .placed-rune{
+  filter: drop-shadow(0 0 2px rgba(255,122,122,.8))
+          drop-shadow(0 0 6px rgba(255,122,122,.5));
+  cursor: crosshair;
+}
+
+/* Руна, на которую навели (tap) в режиме удаления — яркая подсветка */
+.workspace.deleting .placed-rune.tap-target{
+  filter: drop-shadow(0 0 3px #ff7a7a)
+          drop-shadow(0 0 12px #ff7a7a);
+  transform: scale(1.05);
+  transition: transform .12s, filter .12s;
+  z-index: 40;
+}
+  /* ---------- Боковая панель ---------- */
+  .toolbar{
+    position:absolute;left:12px;top:50%;transform:translateY(-50%);
+    display:flex;flex-direction:column;gap:10px;
+    background:var(--card);
+    border:1px solid #333b4d;
+    border-radius:40px;
+    padding:6px;
+    z-index:20;
+  }
+  .tool-btn{
+    width:52px;height:52px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    background:var(--panel);
+    color:var(--muted);
+    border:none;
+    font-size:22px;
+    transition:all .15s ease;
+    position:relative;
+  }
+  
+  .tool-btn:disabled{
+  opacity: .35;
+  cursor: default;
+}
+.tool-btn:disabled:active{ transform: none; }
+  .tool-btn:active{transform:scale(.94);}
+  .tool-btn.active{
+    background:#2a3550;
+    color:var(--text);
+    box-shadow:0 0 0 2px var(--accent), 0 0 18px rgba(124,156,255,.45);
+  }
+  .tool-btn.pressed::after{
+    content:"";position:absolute;inset:-4px;border-radius:50%;
+    border:2px solid var(--accent);opacity:.8;
+    animation:pulse .5s ease-out;
+  }
+  @keyframes pulse{from{transform:scale(.8);opacity:.9}to{transform:scale(1.4);opacity:0}}
+
+  .divider{
+    width:4px;height:4px;border-radius:50%;
+    background:var(--muted);margin:2px auto;
+    box-shadow:8px 0 0 var(--muted), -8px 0 0 var(--muted);
+    opacity:.6;
+  }
+
+  /* ---------- Слайдер рун ---------- */
+  .rune-dock{
+    background:var(--panel);
+    height:148px;
+    padding:12px 8px 16px;
+    border-top-left-radius:18px;
+    border-top-right-radius:18px;
+    box-shadow:0 -8px 30px rgba(0,0,0,.55);
+    z-index:15;
+  }
+  .rune-dock .track-wrap{
+    overflow-x:auto;overflow-y:hidden;
+    scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;
+    padding:8px 0;
+    touch-action:pan-x;
+  }
+  .rune-dock .track-wrap::-webkit-scrollbar{display:none;}
+  .rune-track{
+    display:flex;gap:8px;padding:0 12px;
+  }
+  .rune-card{
+    flex:0 0 auto;
+    width:var(--RUNE_W);height:var(--RUNE_H);
+    display:flex;align-items:center;justify-content:center;
+    background:var(--card);
+    border-radius:var(--radius);
+    border:1px solid #333b4d;
+    color:var(--text);
+    transition:background .15s ease, border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+    touch-action:pan-x;          /* слайдер скроллится сам, карточка ловит вертикальный жест */
+    position:relative;
+  }
+  .rune-card svg{width:40px;height:90px;stroke:var(--text);stroke-width:5.4;fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;}
+  .rune-card.active{
+    background:var(--card-active);
+    border-color:var(--accent);
+    box-shadow:0 0 0 2px var(--accent), 0 0 22px rgba(124,156,255,.4);
+    transform:translateY(-4px) scale(1.05);
+  }
+  /* Превью в слайдере */
+.rune-card .rune-preview{
+  width: 36px;          /* фиксированный размер превью */
+  height: 72px;
+  stroke: var(--text);
+  stroke-width: 4.5;    /* чуть тоньше, чтобы не «залипало» в маленьком размере */
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* Руна на поле */
+.placed-rune .rune-full{
+  width: 60px;
+  height: 100px;
+  stroke: var(--text);
+  stroke-width: 5;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* «Призрак» при перетаскивании */
+.drag-ghost .rune-full{
+  width: 60px;
+  height: 100px;
+  stroke: var(--accent);
+  stroke-width: 5;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Выделенная руна — яркая обводка по контуру */
+.placed-rune.selected{
+  filter: drop-shadow(0 0 2px var(--accent))
+          drop-shadow(0 0 8px var(--accent));
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+  z-index: 30;
+}
+
+/* Панель трансформаций — над слайдером (адаптивная) */
+.transform-panel{
+  position: absolute;
+  left: 50%;
+  bottom: 148px;
+  transform: translateX(-50%) translateY(10px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--card);
+  border: 1px solid #333b4d;
+  border-radius: 16px;
+  padding: 8px 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  z-index: 40;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+
+  /* ключевое: не выходим за экран */
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  flex-wrap: wrap;          /* элементы переносятся на новую строку */
+  justify-content: center;
+}
+
+.transform-panel.show{
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+.transform-panel .tp-btn{
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid #333b4d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  cursor: pointer;
+  transition: background .15s, transform .1s;
+}
+.transform-panel .tp-btn:active{ transform: scale(.92); }
+.transform-panel .tp-btn.on{
+  background: #2a3550;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.transform-panel .tp-slider{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 140px;        /* может сжиматься и переноситься */
+  min-width: 0;
+  max-width: 100%;
+}
+.transform-panel .tp-slider input[type="range"]{
+  width: 100%;
+  min-width: 80px;
+  flex: 1;
+  accent-color: var(--accent);
+}
+.transform-panel .tp-slider output{
+  min-width: 38px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+
+.transform-panel .tp-count{
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 13px;
+  background: rgba(124,156,255,.18);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  flex: 0 0 auto;
+}
+.transform-panel .tp-count.hidden{ display: none; }
+
+/* --- Мобильная адаптация --- */
+@media (max-width: 480px){
+  .transform-panel{
+    gap: 6px;
+    padding: 6px 8px;
+    bottom: 140px;           /* чуть выше, если док ниже */
+    max-width: calc(100vw - 12px);
+  }
+  .transform-panel .tp-btn{
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
+  .transform-panel .tp-slider{
+    flex: 1 1 100%;          /* каждый слайдер — на отдельной строке */
+  }
+  .transform-panel .tp-slider input[type="range"]{
+    min-width: 60px;
+  }
+}
+
+/* --- Очень узкие экраны --- */
+@media (max-width: 360px){
+  .transform-panel .tp-btn{
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+  }
+  .transform-panel .tp-slider output{
+    min-width: 32px;
+    font-size: 11px;
+  }
+}
+/* Счётчик выделенных рун */
+.transform-panel .tp-count{
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: rgba(124,156,255,.18);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+.transform-panel .tp-count.hidden{ display: none; }
+
+  /* «призрак» руны */
+	.drag-ghost{
+	  position:fixed;
+	  width:var(--RUNE_W);height:var(--RUNE_H);
+	  display:flex;align-items:center;justify-content:center;
+	  pointer-events:none;z-index:999;
+	  opacity:.95;
+	  transform: translate(-50%, -50%);   /* ← добавить */
+	}
+	.drag-ghost svg{
+	  width:var(--RUNE_W);height:var(--RUNE_H);
+	  stroke:var(--text);stroke-width:5;fill:none;
+	  stroke-linecap:round;stroke-linejoin:round;
+	}
+  .hint{
+    position:fixed;left:50%;bottom:160px;transform:translateX(-50%);
+    background:rgba(124,156,255,.15);
+    color:var(--accent);
+    padding:8px 14px;border-radius:20px;font-size:13px;
+    opacity:0;transition:opacity .2s;pointer-events:none;
+  }
+  .hint.show{opacity:1;}
+
+  /* ---------- Диалоги ---------- */
+  dialog{
+    background:var(--panel);
+    color:var(--text);
+    border:1px solid #333b4d;
+    border-radius:16px;
+    padding:20px;
+    width:min(320px, 88vw);
+    box-shadow:0 20px 60px rgba(0,0,0,.7);
+  }
+  dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(2px);}
+  dialog h2{margin:0 0 16px;font-size:17px;}
+  dialog .field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;}
+  dialog .field label{font-size:13px;color:var(--muted);}
+  dialog .field .row{display:flex;align-items:center;gap:10px;}
+  dialog .field input[type="range"]{flex:1;accent-color:var(--accent);}
+  dialog .field output{min-width:28px;text-align:right;font-size:14px;}
+  dialog .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;}
+  dialog button{
+    background:var(--card);color:var(--text);border:1px solid #333b4d;
+    border-radius:10px;padding:8px 16px;font-size:14px;
+  }
+  dialog button.primary{background:var(--accent);color:#0f1115;border-color:var(--accent);font-weight:600;}
+  .magnet-opts{display:flex;flex-direction:column;gap:10px;margin-bottom:12px;}
+  .magnet-opts label{
+    display:flex;align-items:center;gap:12px;
+    padding:12px;border:1px solid #333b4d;border-radius:12px;
+    background:var(--card);cursor:pointer;transition:all .15s;
+  }
+  .magnet-opts label:has(input:checked){
+    border-color:var(--accent);
+    box-shadow:0 0 0 2px var(--accent) inset;
+  }
+  .magnet-opts input{accent-color:var(--accent);}
+  .magnet-opts .icon{
+    width:32px;height:32px;display:flex;align-items:center;justify-content:center;
+    background:#2a3550;border-radius:8px;font-size:18px;
+  }
+  
+  /* Активный режим поворота — «от общего центра» */
+.tp-btn#rotModeBtn.on{
+  background: #2a3550;
+  box-shadow: 0 0 0 2px var(--accent);
+  color: var(--accent);
+}
