@@ -1,0 +1,19 @@
+# Зависимости
+node_modules/
+
+# Сборка Android (регенерируется)
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+
+# Логи
+*.log
+
+# Системный мусор
+.DS_Store
+Thumbs.db
+
+# Временные файлы
+*.tmp
+*.bak
