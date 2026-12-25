@@ -1822,6 +1822,110 @@ function syncPanel(el){
   flipYBtn.classList.toggle('on', el.dataset.flipY === '1');
 }
 
+/* ============================================================
+   v1.2 — Генератор ставов
+   ============================================================ */
+const STAVES = {
+  protect_circle: {
+    name: "Круг защиты",
+    runes: [
+      { sym:"ᛉ", angle:0 },
+      { sym:"ᛏ", angle:45 },
+      { sym:"ᚦ", angle:90 },
+      { sym:"ᛊ", angle:135 },
+      { sym:"ᛇ", angle:180 },
+      { sym:"ᛉ", angle:225 },
+      { sym:"ᚨ", angle:270 },
+      { sym:"ᛉ", angle:315 }
+    ],
+    center: { sym:"ᛉ" },
+    layout: "circle"
+  },
+  power_tower: {
+    name: "Башня силы",
+    runes: [
+      { sym:"ᚢ" }, { sym:"ᚦ" }, { sym:"ᚨ" }, { sym:"ᚱ" }, { sym:"ᛏ" }
+    ],
+    layout: "column"
+  },
+  money_seal: {
+    name: "Печать денег",
+    runes: [
+      { sym:"ᚠ", angle:0 }, { sym:"ᚷ", angle:60 }, { sym:"ᚹ", angle:120 },
+      { sym:"ᛃ", angle:180 }, { sym:"ᛈ", angle:240 }, { sym:"ᛟ", angle:300 }
+    ],
+    center: { sym:"ᚠ" },
+    layout: "circle"
+  }
+};
+
+const stavesDialog = document.getElementById('stavesDialog');
+const stavesBtn = document.getElementById('stavesBtn');
+
+stavesBtn.addEventListener('click', ()=>{
+  exitDeleteMode();
+  stavesDialog.showModal();
+});
+
+stavesDialog.addEventListener('close', ()=>{
+  // ничего не делаем — диалог закрыт
+});
+
+document.getElementById('stavesApply').addEventListener('click', ()=>{
+  exitDeleteMode();
+  const key = stavesDialog.querySelector('input[name="stave"]:checked').value;
+  const stave = STAVES[key];
+  if(!stave) return;
+  applyStave(stave);
+  stavesDialog.close();
+  pushHistory();
+  showToast(`Став «${stave.name}» создан`);
+  if(navigator.vibrate) navigator.vibrate([10,30,10]);
+});
+
+function applyStave(stave){
+  clearSelection();
+  const wsRect = workspace.getBoundingClientRect();
+  const worldW = wsRect.width  / zoom;
+  const worldH = wsRect.height / zoom;
+  const cx = worldW / 2;
+  const cy = worldH / 2;
+  const baseScale = 1;
+  const gap = RUNE_W * 1.35;
+  const radius = RUNE_W * 2.2;
+
+  if(stave.layout === "circle"){
+    // внешние руны по окружности
+    stave.runes.forEach(r=>{
+      const rad = (r.angle || 0) * Math.PI / 180;
+      const x = cx + Math.cos(rad) * radius - RUNE_HALF_W * baseScale;
+      const y = cy + Math.sin(rad) * radius - RUNE_HALF_H * baseScale;
+      const el = createRuneElement(r.sym, x, y);
+      el.dataset.scale = baseScale;
+      el.dataset.rot = (r.angle || 0) + 90; // руна «смотрит» от центра
+      applyTransform(el);
+    });
+    // центральная
+    if(stave.center){
+      const x = cx - RUNE_HALF_W * baseScale;
+      const y = cy - RUNE_HALF_H * baseScale;
+      const el = createRuneElement(stave.center.sym, x, y);
+      el.dataset.scale = baseScale;
+      applyTransform(el);
+    }
+  } else if(stave.layout === "column"){
+    const total = stave.runes.length;
+    const startY = cy - (total * gap) / 2;
+    stave.runes.forEach((r, i)=>{
+      const x = cx - RUNE_HALF_W * baseScale;
+      const y = startY + i * gap - RUNE_HALF_H * baseScale;
+      const el = createRuneElement(r.sym, x, y);
+      el.dataset.scale = baseScale;
+      applyTransform(el);
+    });
+  }
+}
+
    /* ============================================================
    Инициализация
    ============================================================ */
