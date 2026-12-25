@@ -27,6 +27,8 @@
       <button class="tool-btn" id="deleteBtn" title="Удалить руну">🗑</button>
 	  <button class="tool-btn" id="selectAllBtn" title="Выделить всё">⊞</button>
 	  <div class="divider"></div>
+	  <button class="tool-btn" id="stavesBtn" title="Ставы (шаблоны)">🔮</button>
+	  <div class="divider"></div>
       <button class="tool-btn" id="saveBtn" title="Сохранить">💾</button>
       <button class="tool-btn" id="loadBtn" title="Загрузить">📂</button>
     </div>  
@@ -38,6 +40,31 @@
 	</div>
     
 </div>
+ <!-- ===== Диалог: работы с ставами ===== -->
+<dialog id="stavesDialog">
+  <h2>Генератор ставов</h2>
+  <div class="staves-opts">
+    <label>
+      <input type="radio" name="stave" value="protect_circle" checked>
+      <span class="icon">🛡</span>
+      <span>Круг защиты</span>
+    </label>
+    <label>
+      <input type="radio" name="stave" value="power_tower">
+      <span class="icon">🗼</span>
+      <span>Башня силы</span>
+    </label>
+    <label>
+      <input type="radio" name="stave" value="money_seal">
+      <span class="icon">💰</span>
+      <span>Печать денег</span>
+    </label>
+  </div>
+  <div class="actions">
+    <button onclick="stavesDialog.close()">Отмена</button>
+    <button class="primary" id="stavesApply">Создать</button>
+  </div>
+</dialog>
   <!-- ===== Диалог: настройки сетки ===== -->
   <dialog id="gridDialog">
     <h2>Настройки сетки</h2>

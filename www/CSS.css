@@ -645,3 +645,19 @@ dialog.help-dialog b{ color: var(--text); }
   box-shadow: 0 0 0 2px var(--accent);
   color: var(--accent);
 }
+
+.staves-opts{display:flex;flex-direction:column;gap:10px;margin-bottom:12px;}
+.staves-opts label{
+  display:flex;align-items:center;gap:12px;
+  padding:12px;border:1px solid #333b4d;border-radius:12px;
+  background:var(--card);cursor:pointer;transition:all .15s;
+}
+.staves-opts label:has(input:checked){
+  border-color:var(--accent);
+  box-shadow:0 0 0 2px var(--accent) inset;
+}
+.staves-opts input{accent-color:var(--accent);}
+.staves-opts .icon{
+  width:32px;height:32px;display:flex;align-items:center;justify-content:center;
+  background:#2a3550;border-radius:8px;font-size:18px;
+}
